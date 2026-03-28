@@ -49,7 +49,21 @@ data_str = """日期,产品类别,销售额,销量,成本,促销活动
 
 # 数据验证函数
 def validate_data(df):
-    """验证数据的完整性和合理性"""
+    """
+    验证数据的完整性和合理性
+    
+    参数:
+        df (pd.DataFrame): 待验证的销售数据DataFrame
+    
+    返回:
+        list: 错误信息列表，空列表表示验证通过
+    
+    验证项:
+        1. 检查必填字段是否存在
+        2. 检查数值字段是否为正值
+        3. 检查成本是否大于销售额
+        4. 检查日期格式是否正确
+    """
     errors = []
     
     # 检查必填字段
@@ -435,6 +449,10 @@ print("已保存图表: profit_rate_trend.png")
 fig9, ax9 = plt.subplots(figsize=(12, 6))
 weekday_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 weekday_labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+
+# 先计算星期几销售数据
+df['星期'] = df['日期'].dt.day_name()
+weekday_sales = df.groupby('星期')['销售额'].sum().reindex(weekday_order)
 weekday_values = weekday_sales.values
 
 ax9.bar(weekday_labels, weekday_values, color='#1ABC9C', alpha=0.8)
@@ -506,15 +524,13 @@ print("=" * 60)
 # 计算RFM指标
 current_date = df['日期'].max() + timedelta(days=1)
 
+# 使用多层索引正确计算RFM三个指标
 rfm = df.groupby('产品类别').agg({
     '日期': lambda x: (current_date - x.max()).days,  # Recency
-    '销售额': lambda x: len(x),  # Frequency
-    '销售额': 'sum'  # Monetary
-}).rename(columns={
-    '日期': 'R',
-    '销售额': 'F',
-    '销售额': 'M'
+    '销售额': ['count', 'sum']  # Frequency, Monetary
 })
+# 重命名列
+rfm.columns = ['R', 'F', 'M']
 
 # RFM评分
 rfm['R_score'] = pd.qcut(rfm['R'], 4, labels=[4, 3, 2, 1])
@@ -532,11 +548,8 @@ print("\n" + "=" * 60)
 print("10. 季节性分析")
 print("=" * 60)
 
-# 分析星期几销售情况
-df['星期'] = df['日期'].dt.day_name()
-weekday_sales = df.groupby('星期')['销售额'].sum().reindex(
-    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-)
+# 分析星期几销售情况（已在图表9中计算，直接使用）
+weekday_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 print("\n按星期几销售情况:")
 print(weekday_sales.round(2))
@@ -546,8 +559,10 @@ print("\n" + "=" * 60)
 print("11. 产品组合分析")
 print("=" * 60)
 
-# 计算交叉销售机会
-category_correlation = df.groupby('产品类别')['销售额'].corr(df.groupby('产品类别')['销量'])
+# 计算产品类别销售额和销量的相关性
+# 先按产品类别计算平均销售额和平均销量，然后计算相关性
+category_summary = df.groupby('产品类别')[['销售额', '销量']].mean()
+category_correlation = category_summary.corr()
 print("\n产品类别相关性:")
 print(category_correlation.round(2))
 
