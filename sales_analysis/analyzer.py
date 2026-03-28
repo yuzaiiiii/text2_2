@@ -76,18 +76,26 @@ class Analyzer(AnalysisInterface):
         return correlation
     
     def rfm_analysis(self, df: pd.DataFrame) -> pd.DataFrame:
-        """RFM分析"""
+        """
+        RFM客户价值分析（按产品类别）
+        
+        R(Recency): 最近一次销售距今天数
+
+        F(Frequency): 销售频次
+
+        M(Monetary): 销售金额
+
+        评分: 四等分评分(1-4)，最终生成RFM组合评分
+        """
         current_date = df['日期'].max() + timedelta(days=1)
         
+        # 使用多层索引正确计算RFM三个指标
         rfm = df.groupby('产品类别').agg({
             '日期': lambda x: (current_date - x.max()).days,
-            '销售额': lambda x: len(x),
-            '销售额': 'sum'
-        }).rename(columns={
-            '日期': 'R',
-            '销售额': 'F',
-            '销售额': 'M'
+            '销售额': ['count', 'sum']
         })
+        # 重命名列
+        rfm.columns = ['R', 'F', 'M']
         
         # RFM评分
         try:
