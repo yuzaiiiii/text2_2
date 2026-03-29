@@ -15,6 +15,16 @@ class Analyzer(AnalysisInterface):
     
     def basic_statistics(self, df: pd.DataFrame) -> dict:
         """基础统计分析"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
+        # 检查必要列是否存在
+        required_columns = ['销售额', '销量', '成本', '利润', '利润率']
+        for col in required_columns:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
+        
         stats_dict = {
             '总体统计': df[['销售额', '销量', '成本', '利润', '利润率']].describe().round(2),
             '总销售额': df['销售额'].sum(),
@@ -25,6 +35,16 @@ class Analyzer(AnalysisInterface):
     
     def category_analysis(self, df: pd.DataFrame) -> pd.DataFrame:
         """按类别分析"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
+        # 检查必要列是否存在
+        required_columns = ['产品类别', '销售额', '销量', '成本', '利润', '利润率', '单位售价', '单位成本']
+        for col in required_columns:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
+        
         category_stats = df.groupby('产品类别').agg({
             '销售额': ['sum', 'mean', 'max', 'min', 'std'],
             '销量': ['sum', 'mean', 'max', 'min', 'std'],
@@ -37,6 +57,16 @@ class Analyzer(AnalysisInterface):
     
     def time_series_analysis(self, df: pd.DataFrame) -> dict:
         """时间序列分析"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
+        # 检查必要列是否存在
+        required_columns = ['日期', '销售额', '销量', '利润']
+        for col in required_columns:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
+        
         # 每周统计
         df['周'] = df['日期'].dt.isocalendar().week
         weekly_stats = df.groupby('周').agg({
@@ -53,7 +83,11 @@ class Analyzer(AnalysisInterface):
         X = df['日期序号'].values
         y = df['销售额'].values
         
-        slope, intercept, r_value, p_value, std_err = stats.linregress(X, y)
+        # 处理线性回归可能的异常
+        try:
+            slope, intercept, r_value, p_value, std_err = stats.linregress(X, y)
+        except Exception as e:
+            raise ValueError(f"线性回归分析失败: {str(e)}")
         
         return {
             'weekly_stats': weekly_stats,
@@ -68,26 +102,42 @@ class Analyzer(AnalysisInterface):
     
     def correlation_analysis(self, df: pd.DataFrame) -> pd.DataFrame:
         """相关性分析"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
         numeric_cols = ['销售额', '销量', '成本', '利润', '单位售价', '单位成本']
         if '促销活动' in df.columns:
             numeric_cols.append('促销活动')
+        
+        # 检查所有数值列是否存在
+        for col in numeric_cols:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
         
         correlation = df[numeric_cols].corr().round(2)
         return correlation
     
     def rfm_analysis(self, df: pd.DataFrame) -> pd.DataFrame:
         """RFM分析"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
+        # 检查必要列是否存在
+        required_columns = ['日期', '产品类别', '销售额']
+        for col in required_columns:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
+        
         current_date = df['日期'].max() + timedelta(days=1)
         
-        rfm = df.groupby('产品类别').agg({
-            '日期': lambda x: (current_date - x.max()).days,
-            '销售额': lambda x: len(x),
-            '销售额': 'sum'
-        }).rename(columns={
-            '日期': 'R',
-            '销售额': 'F',
-            '销售额': 'M'
-        })
+        # 修复列名重复的bug，使用pd.NamedAgg明确指定列名
+        rfm = df.groupby('产品类别').agg(
+            R=('日期', lambda x: (current_date - x.max()).days),
+            F=('销售额', 'count'),  # 频率：购买次数
+            M=('销售额', 'sum')     # 金额：总销售额
+        )
         
         # RFM评分
         try:
@@ -103,8 +153,22 @@ class Analyzer(AnalysisInterface):
     
     def anomaly_detection(self, df: pd.DataFrame) -> pd.DataFrame:
         """异常检测"""
+        # 检查输入数据是否为空
+        if df is None or df.empty:
+            raise ValueError("数据框为空或未初始化")
+            
         numeric_cols = ['销售额', '销量', '利润']
-        z_scores = np.abs(stats.zscore(df[numeric_cols]))
+        # 检查所有数值列是否存在
+        for col in numeric_cols:
+            if col not in df.columns:
+                raise ValueError(f"数据框缺少必要列: {col}")
+        
+        # 计算Z分数，处理可能的全零或常数列
+        try:
+            z_scores = np.abs(stats.zscore(df[numeric_cols]))
+        except Exception as e:
+            raise ValueError(f"Z分数计算失败: {str(e)}")
+            
         threshold = 3
         outliers = (z_scores > threshold).any(axis=1)
         
